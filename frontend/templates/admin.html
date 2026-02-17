@@ -102,37 +102,23 @@
                 </tr>
             </thead>
             <tbody>
-                <!-- Mock Data for Visualization -->
-                <tr>
-                    <td>2025-11-22 10:45:23</td>
-                    <td>krishna.sai@gmail.com</td>
-                    <td><span class="badge badge-LOGIN">LOGIN</span></td>
-                    <td>System</td>
-                    <td>192.168.1.105</td>
-                </tr>
-                <tr>
-                    <td>2025-11-22 10:46:12</td>
-                    <td>krishna.sai@gmail.com</td>
-                    <td><span class="badge badge-READ">READ</span></td>
-                    <td>Credential: Netflix</td>
-                    <td>192.168.1.105</td>
-                </tr>
-                <tr>
-                    <td>2025-11-22 11:02:05</td>
-                    <td>admin</td>
-                    <td><span class="badge badge-DELETE">DELETE</span></td>
-                    <td>User: test_user_2</td>
-                    <td>10.0.0.5</td>
-                </tr>
-                 {% for log in logs %}
-                <tr>
-                    <td>{{ log.timestamp }}</td>
-                    <td>{{ log.username }}</td>
-                    <td><span class="badge badge-{{ log.action }}">{{ log.action }}</span></td>
-                    <td>{{ log.resource }}</td>
-                    <td>{{ log.ip_address }}</td>
-                </tr>
-                {% endfor %}
+                {% if logs %}
+                    {% for log in logs %}
+                    <tr>
+                        <td>{{ log.timestamp }}</td>
+                        <td>{{ log.username }}</td>
+                        <td><span class="badge badge-{{ log.action }}">{{ log.action }}</span></td>
+                        <td>{{ log.resource }}</td>
+                        <td>{{ log.ip_address }}</td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                            No audit logs yet. Actions will be logged here.
+                        </td>
+                    </tr>
+                {% endif %}
             </tbody>
         </table>
     </div>
