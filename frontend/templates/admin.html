@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin Console | Secure Vault</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    <style>
+        .admin-container {
+            padding: 100px 5%;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 2rem;
+            margin-bottom: 3rem;
+        }
+        .stat-card {
+            background: var(--secondary-color);
+            padding: 2rem;
+            text-align: center;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        .stat-number {
+            font-size: 3rem;
+            color: var(--accent-color);
+            font-family: 'Cinzel', serif;
+            font-weight: bold;
+        }
+        .stat-label {
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .log-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: var(--secondary-color);
+            font-size: 0.9rem;
+        }
+        .log-table th, .log-table td {
+            padding: 1rem;
+            text-align: left;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        .log-table th {
+            background: rgba(0,0,0,0.2);
+            color: var(--accent-color);
+            font-family: 'Cinzel', serif;
+        }
+        .log-table tr:hover {
+            background: rgba(255,255,255,0.02);
+        }
+        .badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-weight: bold;
+        }
+        .badge-LOGIN { background: #2196F3; color: white; }
+        .badge-CREATE { background: #4CAF50; color: white; }
+        .badge-READ { background: #FFC107; color: black; }
+        .badge-DELETE { background: #F44336; color: white; }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="logo" style="color: var(--accent-color);">ADMIN CONSOLE</div>
+        <div class="nav-links">
+            <span>Administrator: {{ username }}</span>
+            <a href="{{ url_for('logout') }}" class="btn-nav">Logout</a>
+        </div>
+    </nav>
+
+    <div class="admin-container">
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-number">{{ total_users or 0 }}</div>
+                <div class="stat-label">Total Users</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">{{ total_credentials or 0 }}</div>
+                <div class="stat-label">Active Credentials</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">98%</div>
+                <div class="stat-label">System Health</div>
+            </div>
+        </div>
+
+        <h2 style="margin-bottom: 1.5rem; font-family: 'Cinzel', serif;">Security Audit Logs</h2>
+        <table class="log-table">
+            <thead>
+                <tr>
+                    <th>Timestamp</th>
+                    <th>User</th>
+                    <th>Action</th>
+                    <th>Resource</th>
+                    <th>IP Address</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- Mock Data for Visualization -->
+                <tr>
+                    <td>2025-11-22 10:45:23</td>
+                    <td>krishna.sai@gmail.com</td>
+                    <td><span class="badge badge-LOGIN">LOGIN</span></td>
+                    <td>System</td>
+                    <td>192.168.1.105</td>
+                </tr>
+                <tr>
+                    <td>2025-11-22 10:46:12</td>
+                    <td>krishna.sai@gmail.com</td>
+                    <td><span class="badge badge-READ">READ</span></td>
+                    <td>Credential: Netflix</td>
+                    <td>192.168.1.105</td>
+                </tr>
+                <tr>
+                    <td>2025-11-22 11:02:05</td>
+                    <td>admin</td>
+                    <td><span class="badge badge-DELETE">DELETE</span></td>
+                    <td>User: test_user_2</td>
+                    <td>10.0.0.5</td>
+                </tr>
+                 {% for log in logs %}
+                <tr>
+                    <td>{{ log.timestamp }}</td>
+                    <td>{{ log.username }}</td>
+                    <td><span class="badge badge-{{ log.action }}">{{ log.action }}</span></td>
+                    <td>{{ log.resource }}</td>
+                    <td>{{ log.ip_address }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</body>
+</html>

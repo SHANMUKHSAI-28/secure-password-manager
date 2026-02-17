@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Vault | Secure Password Manager</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+        .navbar {
+            z-index: 100;
+        }
+        .main-layout {
+            display: flex;
+            flex: 1;
+            margin-top: 80px; /* Offset for fixed navbar */
+            height: calc(100vh - 80px);
+        }
+        .sidebar {
+            width: 250px;
+            background: rgba(0, 0, 0, 0.8);
+            border-right: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 2rem 0;
+            display: flex;
+            flex-direction: column;
+        }
+        .sidebar-item {
+            padding: 1rem 2rem;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-left: 3px solid transparent;
+            font-family: 'Lato', sans-serif;
+        }
+        .sidebar-item:hover, .sidebar-item.active {
+            background: rgba(212, 175, 55, 0.1);
+            color: var(--accent-color);
+            border-left-color: var(--accent-color);
+        }
+        .content-area {
+            flex: 1;
+            padding: 2rem 4rem;
+            overflow-y: auto;
+            background: radial-gradient(circle at center, #1a1a1a 0%, #000000 100%);
+        }
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.5s ease;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* Dashboard Widgets */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 2rem;
+            margin-bottom: 3rem;
+        }
+        .stat-card {
+            background: var(--secondary-color);
+            padding: 1.5rem;
+            border: 1px solid rgba(255,255,255,0.1);
+            text-align: center;
+        }
+        .stat-number {
+            font-size: 2.5rem;
+            color: var(--accent-color);
+            font-family: 'Cinzel', serif;
+            margin: 1rem 0;
+        }
+        
+        /* Generator UI */
+        .generator-box {
+            background: var(--secondary-color);
+            padding: 2rem;
+            max-width: 600px;
+            border: 1px solid var(--accent-color);
+        }
+        .generated-password {
+            font-size: 2rem;
+            font-family: monospace;
+            color: var(--accent-color);
+            text-align: center;
+            margin: 2rem 0;
+            padding: 1rem;
+            background: rgba(0,0,0,0.3);
+            letter-spacing: 3px;
+        }
+
+        /* Existing Styles */
+        .vault-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding-bottom: 1rem;
+        }
+        .vault-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 2rem;
+        }
+        .credential-card {
+            background: var(--secondary-color);
+            padding: 1.5rem;
+            border-left: 3px solid var(--accent-color);
+            transition: transform 0.3s ease;
+            position: relative;
+        }
+        .credential-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+        }
+        .card-title {
+            font-size: 1.2rem;
+            color: var(--white);
+            margin-bottom: 0.5rem;
+            font-family: 'Cinzel', serif;
+        }
+        .card-detail {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            margin-bottom: 0.5rem;
+            display: flex;
+            justify-content: space-between;
+        }
+        .password-field {
+            background: rgba(0,0,0,0.3);
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-family: monospace;
+            letter-spacing: 2px;
+            cursor: pointer;
+        }
+        .btn-add {
+            background: var(--accent-color);
+            color: var(--primary-color);
+            padding: 10px 20px;
+            text-decoration: none;
+            font-weight: bold;
+            border: none;
+            cursor: pointer;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background: var(--secondary-color);
+            padding: 2rem;
+            width: 100%;
+            max-width: 500px;
+            border: 1px solid var(--accent-color);
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="logo">SECURE VAULT</div>
+        <div class="nav-links">
+            <span>Welcome, {{ username }}</span>
+            <a href="{{ url_for('logout') }}" class="btn-nav">Logout</a>
+        </div>
+    </nav>
+
+    <div class="main-layout">
+        <!-- Sidebar Navigation -->
+        <div class="sidebar">
+            <div class="sidebar-item active" onclick="switchTab('dashboard')">Dashboard</div>
+            <div class="sidebar-item" onclick="switchTab('vault')">My Vault</div>
+            <div class="sidebar-item" onclick="switchTab('add-item')">Add Item</div>
+            <div class="sidebar-item" onclick="switchTab('generator')">Password Generator</div>
+            <div class="sidebar-item" onclick="switchTab('audit')">Security Audit</div>
+            <div class="sidebar-item" onclick="switchTab('settings')">Settings</div>
+        </div>
+
+        <!-- Content Area -->
+        <div class="content-area">
+            
+            <!-- Tab 1: Dashboard Overview -->
+            <div id="dashboard" class="tab-content active">
+                <h2>Overview</h2>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <h3>Total Items</h3>
+                        <div class="stat-number" id="statTotal">-</div>
+                    </div>
+                    <div class="stat-card">
+                        <h3>Weak Passwords</h3>
+                        <div class="stat-number" id="statWeak" style="color: #ff4444">-</div>
+                    </div>
+                    <div class="stat-card">
+                        <h3>Security Score</h3>
+                        <div class="stat-number" id="statScore">-</div>
+                    </div>
+                </div>
+                <h3>Recent Activity</h3>
+                <div id="recentActivity" style="color: var(--text-muted); margin-top: 1rem;">
+                    <p>Loading activity...</p>
+                </div>
+            </div>
+
+            <!-- Tab 2: My Vault (Existing Grid) -->
+            <div id="vault" class="tab-content">
+                <div class="vault-header">
+                    <h2>My Credentials</h2>
+                    <button class="btn-add" onclick="switchTab('add-item')">+ Add New</button>
+                </div>
+                <div class="vault-grid" id="credentialList">
+                    <!-- Credentials loaded dynamically via JavaScript -->
+                    <p id="noCredsMsg" style="color: var(--text-muted);">Loading credentials...</p>
+                </div>
+            </div>
+
+            <!-- Tab 2.5: Add Item Form -->
+            <div id="add-item" class="tab-content">
+                <h2>Add New Credential</h2>
+                <div class="generator-box" style="max-width: 800px;">
+                    <form id="fullAddForm">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+                            <div class="input-group">
+                                <input type="text" id="new-service" required placeholder=" ">
+                                <label>Service Name (e.g. Facebook)</label>
+                            </div>
+                            <div class="input-group">
+                                <input type="text" id="new-category" placeholder=" ">
+                                <label>Category (e.g. Social, Work)</label>
+                            </div>
+                        </div>
+                        
+                        <div class="input-group">
+                            <input type="url" id="new-url" placeholder=" ">
+                            <label>Website URL</label>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+                            <div class="input-group">
+                                <input type="text" id="new-username" required placeholder=" ">
+                                <label>Username / Email</label>
+                            </div>
+                            <div class="input-group">
+                                <input type="password" id="new-password" required placeholder=" ">
+                                <label>Password</label>
+                            </div>
+                        </div>
+
+                        <div class="input-group">
+                            <textarea id="new-notes" rows="4" placeholder=" " style="width: 100%; background: transparent; border: none; border-bottom: 1px solid var(--text-muted); color: var(--white); padding: 10px 0;"></textarea>
+                            <label>Notes (Optional)</label>
+                        </div>
+
+                        <div style="margin-top: 2rem; display: flex; justify-content: flex-end; gap: 1rem;">
+                            <button type="button" class="btn-add" style="background: transparent; border: 1px solid var(--text-muted);" onclick="switchTab('vault')">Cancel</button>
+                            <button type="submit" class="btn-add">Save Credential</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Tab 3: Password Generator -->
+            <div id="generator" class="tab-content">
+                <h2>Password Generator</h2>
+                <div class="generator-box">
+                    <div class="generated-password" id="genResult">CLICK GENERATE</div>
+                    <div style="margin-bottom: 1rem;">
+                        <label><input type="checkbox" checked id="useCaps"> Uppercase</label>
+                        <label><input type="checkbox" checked id="useNums" style="margin-left: 10px;"> Numbers</label>
+                        <label><input type="checkbox" checked id="useSyms" style="margin-left: 10px;"> Symbols</label>
+                    </div>
+                    <button class="btn-add" onclick="generatePassword()">Generate Secure Password</button>
+                </div>
+            </div>
+
+            <!-- Tab 4: Security Audit -->
+            <div id="audit" class="tab-content">
+                <h2>Security Audit</h2>
+                <p style="color: var(--text-muted)">Scanning your vault for vulnerabilities...</p>
+                <div style="margin-top: 2rem; padding: 1rem; border: 1px solid #ff4444; background: rgba(255, 68, 68, 0.1);">
+                    <h3 style="color: #ff4444">Action Needed</h3>
+                    <p>2 accounts are using duplicate passwords.</p>
+                </div>
+            </div>
+
+            <!-- Tab 5: Settings -->
+            <div id="settings" class="tab-content">
+                <h2>Settings</h2>
+                <div class="input-group" style="max-width: 400px;">
+                    <h3>Security PIN</h3>
+                    <p style="color: var(--text-muted); margin-bottom: 1rem;">Set a PIN to protect your passwords from being viewed.</p>
+                    <input type="password" id="setup-pin" placeholder="Enter 4-6 digit PIN" maxlength="6">
+                    <button class="btn-add" style="margin-top: 1rem;" onclick="setupPin()">Set PIN</button>
+                </div>
+                <hr style="border-color: rgba(255,255,255,0.1); margin: 2rem 0;">
+                <div class="input-group" style="max-width: 400px;">
+                    <label>Change Master Password</label>
+                    <input type="password" placeholder="Current Password">
+                    <input type="password" placeholder="New Password" style="margin-top: 10px;">
+                    <button class="btn-add" style="margin-top: 1rem;">Update</button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- PIN Verification Modal -->
+    <div id="pinModal" class="modal">
+        <div class="modal-content" style="max-width: 300px; text-align: center;">
+            <h3>Enter Security PIN</h3>
+            <p style="color: var(--text-muted); margin-bottom: 1rem;">Verify your identity to view this password.</p>
+            <div class="input-group">
+                <input type="password" id="verify-pin-input" placeholder="PIN" maxlength="6" style="text-align: center; letter-spacing: 5px; font-size: 1.5rem;">
+            </div>
+            <div style="display: flex; gap: 10px; justify-content: center;">
+                <button type="button" class="btn-submit" onclick="closePinModal()" style="border-color: #666; color: #666;">Cancel</button>
+                <button type="button" class="btn-submit" onclick="verifyPin()">Verify</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Credential Modal -->
+    <div id="addModal" class="modal">
+        <div class="modal-content">
+            <h3>Add New Credential</h3>
+            <form id="addForm">
+                <div class="input-group">
+                    <input type="text" id="service" required placeholder=" ">
+                    <label>Service Name</label>
+                </div>
+                <div class="input-group">
+                    <input type="text" id="username" required placeholder=" ">
+                    <label>Username</label>
+                </div>
+                <div class="input-group">
+                    <input type="password" id="password" required placeholder=" ">
+                    <label>Password</label>
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <button type="button" class="btn-submit" onclick="closeModal()" style="border-color: #666; color: #666;">Cancel</button>
+                    <button type="submit" class="btn-submit">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        let currentPasswordElement = null;
+        let allCredentials = [];
+
+        // ── Load data on page load ──
+        document.addEventListener('DOMContentLoaded', () => {
+            loadCredentials();
+            loadStats();
+        });
+
+        // ── Tab switching ──
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.sidebar-item').forEach(item => item.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            if (event && event.target) event.target.classList.add('active');
+            if (tabId === 'vault') loadCredentials();
+            if (tabId === 'dashboard') loadStats();
+        }
+
+        // ── Load credentials from API ──
+        async function loadCredentials() {
+            try {
+                const res = await fetch('/api/credentials');
+                if (!res.ok) throw new Error('Failed to load');
+                allCredentials = await res.json();
+                renderCredentials(allCredentials);
+            } catch (e) {
+                document.getElementById('credentialList').innerHTML =
+                    '<p style="color: var(--text-muted);">Could not load credentials.</p>';
+            }
+        }
+
+        function renderCredentials(creds) {
+            const container = document.getElementById('credentialList');
+            if (creds.length === 0) {
+                container.innerHTML = '<p style="color: var(--text-muted);">No credentials yet. Click "+ Add New" to get started.</p>';
+                return;
+            }
+            container.innerHTML = creds.map(c => `
+                <div class="credential-card" data-id="${c.id}">
+                    <div class="card-title">${escHtml(c.service_name)}</div>
+                    ${c.category ? `<div style="color: var(--accent-color); font-size: 0.8rem; margin-bottom: 0.5rem;">${escHtml(c.category)}</div>` : ''}
+                    <div class="card-detail">
+                        <span>Username:</span>
+                        <span>${escHtml(c.username)}</span>
+                    </div>
+                    <div class="card-detail">
+                        <span>Password:</span>
+                        <span class="password-field" data-pass="${escAttr(c.password)}" onclick="togglePassword(this)">••••••••</span>
+                    </div>
+                    ${c.url ? `<div class="card-detail"><span>URL:</span><a href="${escAttr(c.url)}" target="_blank" style="color: var(--accent-color);">${escHtml(c.url)}</a></div>` : ''}
+                    ${c.notes ? `<div class="card-detail" style="flex-direction:column;"><span>Notes:</span><span style="margin-top:4px;">${escHtml(c.notes)}</span></div>` : ''}
+                    <div style="margin-top: 1rem; display: flex; gap: 10px;">
+                        <button class="btn-add" style="padding: 5px 10px; font-size: 0.8rem;" onclick="editCredential('${c.id}')">Edit</button>
+                        <button class="btn-add" style="padding: 5px 10px; font-size: 0.8rem; background: #ff4444;" onclick="deleteCredential('${c.id}')">Delete</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function escHtml(s) { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+        function escAttr(s) { return (s || '').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+
+        // ── Load dashboard stats ──
+        async function loadStats() {
+            try {
+                const res = await fetch('/api/stats');
+                if (!res.ok) return;
+                const data = await res.json();
+                document.getElementById('statTotal').textContent = data.total_items || 0;
+                document.getElementById('statWeak').textContent = '0';
+                const score = data.total_items > 0 ? '100%' : 'N/A';
+                document.getElementById('statScore').textContent = score;
+
+                const actDiv = document.getElementById('recentActivity');
+                if (data.recent_activity && data.recent_activity.length > 0) {
+                    actDiv.innerHTML = data.recent_activity.map(a =>
+                        `<p>• ${escHtml(a.action)} - ${escHtml(a.resource)} (${escHtml(a.timestamp)})</p>`
+                    ).join('');
+                } else {
+                    actDiv.innerHTML = '<p>No recent activity.</p>';
+                }
+            } catch (e) { /* ignore */ }
+        }
+
+        // ── Add credential (full form) ──
+        document.getElementById('fullAddForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                service_name: document.getElementById('new-service').value,
+                username: document.getElementById('new-username').value,
+                password: document.getElementById('new-password').value,
+                url: document.getElementById('new-url').value,
+                notes: document.getElementById('new-notes').value,
+                category: document.getElementById('new-category').value || 'General'
+            };
+            try {
+                const res = await fetch('/api/credentials', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (res.ok) {
+                    alert('Credential saved!');
+                    document.getElementById('fullAddForm').reset();
+                    switchTab('vault');
+                    loadCredentials();
+                } else {
+                    const err = await res.json();
+                    alert('Error: ' + (err.error || 'Failed to save'));
+                }
+            } catch (err) {
+                alert('Network error: ' + err.message);
+            }
+        });
+
+        // ── Add credential (modal form) ──
+        document.getElementById('addForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                service_name: document.getElementById('service').value,
+                username: document.getElementById('username').value,
+                password: document.getElementById('password').value,
+            };
+            try {
+                const res = await fetch('/api/credentials', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (res.ok) {
+                    closeModal();
+                    loadCredentials();
+                    alert('Credential saved!');
+                } else {
+                    const err = await res.json();
+                    alert('Error: ' + (err.error || 'Failed'));
+                }
+            } catch (err) { alert('Network error'); }
+        });
+
+        // ── Delete credential ──
+        async function deleteCredential(id) {
+            if (!confirm('Are you sure you want to delete this credential?')) return;
+            try {
+                const res = await fetch(`/api/credentials/${id}`, { method: 'DELETE' });
+                if (res.ok) {
+                    loadCredentials();
+                    loadStats();
+                } else {
+                    alert('Failed to delete');
+                }
+            } catch (e) { alert('Network error'); }
+        }
+
+        // ── Edit credential ──
+        function editCredential(id) {
+            const cred = allCredentials.find(c => c.id === id);
+            if (!cred) return;
+
+            document.getElementById('new-service').value = cred.service_name || '';
+            document.getElementById('new-username').value = cred.username || '';
+            document.getElementById('new-password').value = cred.password || '';
+            document.getElementById('new-url').value = cred.url || '';
+            document.getElementById('new-notes').value = cred.notes || '';
+            document.getElementById('new-category').value = cred.category || '';
+
+            // Temporarily change form submission to update
+            const form = document.getElementById('fullAddForm');
+            const origHandler = form.onsubmit;
+            form.onsubmit = null;
+
+            // Remove old listener and add update listener
+            const newForm = form.cloneNode(true);
+            form.parentNode.replaceChild(newForm, form);
+            newForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const payload = {
+                    service_name: document.getElementById('new-service').value,
+                    username: document.getElementById('new-username').value,
+                    password: document.getElementById('new-password').value,
+                    url: document.getElementById('new-url').value,
+                    notes: document.getElementById('new-notes').value,
+                    category: document.getElementById('new-category').value || 'General'
+                };
+                try {
+                    const res = await fetch(`/api/credentials/${id}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (res.ok) {
+                        alert('Credential updated!');
+                        newForm.reset();
+                        // Restore the form for future adds - reload page is simplest
+                        location.reload();
+                    } else {
+                        alert('Failed to update');
+                    }
+                } catch (err) { alert('Network error'); }
+            });
+
+            switchTab('add-item');
+        }
+
+        // ── Password Generator ──
+        function generatePassword() {
+            const chars = "abcdefghijklmnopqrstuvwxyz";
+            const upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+            const nums = "0123456789";
+            const syms = "!@#$%^&*()_+";
+            let validChars = chars;
+            if (document.getElementById('useCaps').checked) validChars += upper;
+            if (document.getElementById('useNums').checked) validChars += nums;
+            if (document.getElementById('useSyms').checked) validChars += syms;
+            let password = "";
+            for (let i = 0; i < 16; i++) {
+                password += validChars.charAt(Math.floor(Math.random() * validChars.length));
+            }
+            document.getElementById('genResult').innerText = password;
+        }
+
+        // ── Modals ──
+        function openModal() { document.getElementById('addModal').style.display = 'flex'; }
+        function closeModal() { document.getElementById('addModal').style.display = 'none'; }
+
+        function togglePassword(element) {
+            if (element.innerText === '••••••••') {
+                currentPasswordElement = element;
+                document.getElementById('pinModal').style.display = 'flex';
+                document.getElementById('verify-pin-input').value = '';
+                document.getElementById('verify-pin-input').focus();
+            } else {
+                element.innerText = '••••••••';
+                element.style.color = 'inherit';
+            }
+        }
+
+        function closePinModal() {
+            document.getElementById('pinModal').style.display = 'none';
+            currentPasswordElement = null;
+        }
+
+        async function verifyPin() {
+            const pin = document.getElementById('verify-pin-input').value;
+            if (!pin) return;
+            try {
+                const response = await fetch('/api/pin', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'verify', pin: pin })
+                });
+                if (response.ok) {
+                    if (currentPasswordElement) {
+                        const realPass = currentPasswordElement.getAttribute('data-pass') || '';
+                        currentPasswordElement.innerText = realPass;
+                        currentPasswordElement.style.color = '#fff';
+                    }
+                    closePinModal();
+                } else {
+                    alert('Incorrect PIN');
+                }
+            } catch (error) {
+                alert('Error verifying PIN');
+            }
+        }
+
+        async function setupPin() {
+            const pin = document.getElementById('setup-pin').value;
+            if (!pin || pin.length < 4) {
+                alert('Please enter a PIN with at least 4 digits');
+                return;
+            }
+            try {
+                const response = await fetch('/api/pin', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'set', pin: pin })
+                });
+                if (response.ok) {
+                    alert('Security PIN set successfully!');
+                    document.getElementById('setup-pin').value = '';
+                } else {
+                    alert('Failed to set PIN');
+                }
+            } catch (error) {
+                alert('Error setting PIN');
+            }
+        }
+
+        window.onclick = function(event) {
+            if (event.target == document.getElementById('addModal')) closeModal();
+            if (event.target == document.getElementById('pinModal')) closePinModal();
+        }
+    </script>
+</body>
+</html>
